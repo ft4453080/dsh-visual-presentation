@@ -1,0 +1,51 @@
+# Visual Presentation Plugin — cordis.yml
+#
+# Load this overlay when running the Web UI from the harness checkout:
+#   cd $DSH_HARNESS_ROOT
+#   pnpm dsh web --patch $PLUGIN_ROOT/cordis.yml
+#
+# Registers:
+# 1. Host: web server route (/html-pages/*) for serving HTML files
+# 2. Host: render_html_page tool
+# 3. Host: render_visual tool (built-in: summary, comparison, timeline)
+# 4. Host: render_product_recommendation tool
+# 5. Host: render_order_logistics tool
+# 6. Host: render_benefit_eligibility tool
+# 7. Host: render_test_notice tool (conformance)
+# 8. Client: ConversationNodeDefinition + keyed renderers
+
+- insert:
+    # ── Host: web server route + client-facing package ──
+    # The host entry (src/index.ts) registers /html-pages/*. The package's
+    # own dsh.client declaration + exports["./client"] make it a web client
+    # plugin row; modules serves the built lib/client.js to browsers.
+    - id: html-view
+      name: '@deepseek-ai/dsh-html-view'
+
+    # ── Host: render_html_page tool ──
+    - id: html-view-tool
+      name: '@deepseek-ai/dsh-html-view/tool'
+
+    # ── Host: render_visual tool ──
+    - id: visual-view-tool
+      name: '@deepseek-ai/dsh-html-view/visual-tool'
+
+    # ── Host: render_product_recommendation tool ──
+    - id: product-recommendation-tool
+      name: '@deepseek-ai/dsh-html-view/product-tool'
+
+    # ── Host: render_order_logistics tool ──
+    - id: order-logistics-tool
+      name: '@deepseek-ai/dsh-html-view/order-tool'
+
+    # ── Host: render_benefit_eligibility tool ──
+    - id: benefit-eligibility-tool
+      name: '@deepseek-ai/dsh-html-view/benefit-tool'
+
+    # ── Host: render_test_notice tool (conformance extension) ──
+    - id: test-notice-tool
+      name: '@deepseek-ai/dsh-html-view/test-notice-tool'
+
+    # ── Host: render_benefits_list tool ──
+    - id: benefits-list-tool
+      name: '@deepseek-ai/dsh-html-view/benefits-list-tool'

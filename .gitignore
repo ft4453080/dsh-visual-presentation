@@ -1,0 +1,34 @@
+# Dependencies
+node_modules
+node_modules/
+
+# Generated config files
+tsconfig.json
+tests/harness-aliases.json
+
+# Build output
+lib/
+
+# Harness runtime data
+.dsh-home/
+.dsh-data/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Environment
+.env
+.env.local
+
+# Evidence screenshots (may contain secrets)
+evidence/
+
+# Evaluation results (may contain hardcoded paths)
+evaluation/results/
