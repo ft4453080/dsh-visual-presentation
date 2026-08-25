@@ -101,6 +101,110 @@ Harness 聊天窗口
 
 ---
 
+## 与 DeepSeek Harness 的关联方式
+
+### 插件加载机制
+
+本插件通过 Harness 的 **`--patch` 叠加机制** 加载，不修改 Harness 源码。
+
+```
+Harness 启动
+  ↓
+读取 cordis.yml（本插件）
+  ↓
+合并到 Harness 的 Cordis 服务树
+  ↓
+注册新服务：presentation-core、render_xxx 工具、visual-block 等
+  ↓
+Agent 运行时可见这些工具
+```
+
+`cordis.yml` 是插件的入口文件，声明了所有服务：
+
+```yaml
+# cordis.yml（节选）
+services:
+  - id: presentation-core
+    name: '@deepseek-ai/dsh-html-view/presentation-core'
+    # ... 类型注册、工具工厂
+
+  - id: product-recommendation-tool
+    name: '@deepseek-ai/dsh-html-view/product-recommendation-tool'
+    # ... render_product_recommendation 工具
+
+  - id: benefits-list-tool
+    name: '@deepseek-ai/dsh-html-view/benefits-list-tool'
+    # ... render_benefits_list 工具
+```
+
+### 两种使用方式
+
+#### 方式 A：集成驱动（推荐，用于开发和 Demo）
+
+```sh
+cd $DSH_HARNESS_ROOT
+DSH_HOME=$PLUGIN_ROOT/.dsh-home \
+  node --import tsx/esm $PLUGIN_ROOT/integration-driver.mts --port 3083 --benefit-e2e
+```
+
+`integration-driver.mts` 会：
+1. 启动 Harness Web Profile（`runProfile`）
+2. 通过 `--patch` 加载 `cordis.yml`
+3. 注册演示 Skill（product-recommendation、order-logistics、benefit-eligibility）
+4. 直接调用 `render_xxx` 工具，在浏览器中展示卡片
+
+**适用于：** 开发调试、Demo 演示、E2E 验证。不需要真实模型参与。
+
+#### 方式 B：`pnpm dsh web` 直接启动（用于真实 Agent 对话）
+
+```sh
+cd $DSH_HARNESS_ROOT
+pnpm dsh web --patch $PLUGIN_ROOT/cordis.yml
+```
+
+Harness 正常启动 Web UI，Agent 可以调用所有已注册的 `render_xxx` 工具。但需要手动在 Skill 中添加工具调用指令。
+
+### Skill ↔ 工具 ↔ 卡片 的关联
+
+三者之间没有中央注册表，而是通过 **字符串约定** 独立闭环：
+
+```
+Skill 内容（SKILL.md）
+  "CRITICAL: call render_benefits_list with the benefits array"
+        ↓ 工具名称约定
+  render_benefits_list 工具（tool.ts）
+        ↓ presentationType 约定
+  'benefits-list' 渲染器（extension.ts）
+        ↓ 注册
+  BenefitsListView React 组件（client.tsx）
+```
+
+- **Skill 作者**：在 SKILL.md 里写一句 "call `render_xxx`"
+- **插件开发者**：在 `tool.ts` 里声明 `presentationType: 'xxx'`，在 `extension.ts` 里注册渲染器
+- **唯一耦合点**：`'xxx'` 这个字符串
+
+详见 [BENEFITS_LIST_DEVLOG.md](BENEFITS_LIST_DEVLOG.md) 了解真实 Skill 接入的完整过程。
+
+### 客户端 Bundle 加载
+
+Native 卡片是 React 组件，运行在浏览器端。插件通过 **客户端 Bundle** 交付：
+
+```
+tsdown --config tsdown.client.config.ts
+  ↓
+lib/client.js（49.83 KB，gzip 10.66 KB）
+  ↓
+Harness 加载：window.__ModuleLoader__.load({ id: '...', factory: ... })
+  ↓
+registerPresentationRenderer('benefits-list', ...) 执行
+  ↓
+浏览器端 registry 就绪
+```
+
+每次新增 Extension 后需要重新构建 `lib/client.js`。`setup.sh` 会自动执行这一步。
+
+---
+
 ## 快速开始
 
 ### 前置条件
