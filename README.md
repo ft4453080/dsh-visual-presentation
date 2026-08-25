@@ -1,154 +1,124 @@
 # DeepSeek Harness Visual Presentation Plugin
 
-> A lightweight **Skill Presentation Layer** for DeepSeek Harness that renders
-> structured Skill results as native visual experiences beyond Markdown.
-
-为 DeepSeek Harness 提供 Skill 结构化结果到 Native Visual Presentation 的轻量展示层。
-
----
-
-## Status
-
-**MVP** — core architecture verified, E2E chain proven, Extension API stable.
-
-See [PROJECT_STATUS.md](PROJECT_STATUS.md) for current status, and
-[KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) for documented limitations.
+> 为 DeepSeek Harness 提供 **Skill 结构化结果 → Native 可视化卡片** 的轻量展示层。
+>
+> Skill 返回的业务数据，不再只是 Markdown，而是结构化的 React 原生卡片。
 
 ---
 
-## What This Plugin Does
+## 它能做什么
 
 ```
-User: "推荐几款适合软件开发的笔记本，预算 5000-10000"
+用户: "推荐几款适合软件开发的笔记本，预算 5000-10000"
   ↓
-Harness Agent (deepseek-v4-pro)
+Agent 调用 product-recommendation Skill
   ↓
-Skill (product-recommendation)
+Skill 返回匹配商品列表
   ↓
-Business Result (matched products)
+Agent 调用 render_product_recommendation 工具
   ↓
-Business Presentation Tool (render_product_recommendation)
-  ↓
-Native React ProductCard × 3 → appears in browser chat
+聊天窗口里出现 3 张原生 React 商品卡片（不是 Markdown 列表）
 ```
 
-The result is **not** a Markdown list. It's a structured, theme-aware,
-visually distinct Native React card rendered directly in the Harness chat.
+同样的机制支持：权益查询 → 权益卡片、订单物流 → 物流追踪卡片、资格校验 → 资格判断卡片。
 
 ---
 
-## Three Presentation Layers
+## 三层展示体系
 
 ### 1. Markdown
 
-Harness native. Default for all text responses — explanations, code, simple lists.
+Harness 原生能力。适用于解释、代码、简单列表等文本回复。
 
-### 2. Native Presentation
+### 2. Native 卡片（核心能力）
 
-Registered through the **Presentation Extension API**. Structured data → Native React.
+通过 **Presentation Extension API** 注册。结构化数据 → 原生 React 组件。
 
-**Built-in types:**
+**内置基础类型：**
 
-| Type | Purpose |
-|------|---------|
-| `summary` | Key-value summary cards with status indicators |
-| `comparison` | Side-by-side comparison tables |
-| `timeline` | Chronological event timelines |
+| 类型 | 用途 |
+|------|------|
+| `summary` | 键值对摘要卡片，带状态指示 |
+| `comparison` | 并排对比表格 |
+| `timeline` | 时间线事件展示 |
 
-**Example business extensions** (prove the Extension API across different data shapes):
+**业务扩展（验证 Extension API 在不同数据形态下的表现）：**
 
-| Extension | Data Shape | Proves |
-|-----------|-----------|--------|
-| `product-recommendation` | Collection (N items) | Multi-card layout, image + price + tags |
-| `order-logistics` | Process (states + steps) | Timeline + status tracking |
-| `benefit-eligibility` | Multi-outcome (4 branches) | Conditional rendering per outcome |
+| 扩展 | 数据形态 | 验证点 |
+|------|----------|--------|
+| `product-recommendation` | 集合（N 条商品） | 多卡片布局、图片 + 价格 + 标签 |
+| `order-logistics` | 流程（状态 + 步骤） | 时间线 + 状态追踪 |
+| `benefit-eligibility` | 多结果（4 种分支） | 按结果分支的条件渲染 |
+| `benefits-list` | 集合（N 条权益） | 分类色标 + 状态 + 操作按钮 |
 
-These business examples are **validation extensions** — they prove the
-Presentation Layer works for different data morphologies. They are not the
-plugin's business boundary.
+### 3. HTML 视图
 
-### 3. HTML View
+自由格式兜底。在沙盒化 `<iframe>` 中渲染 Agent 生成的 HTML/CSS。不执行 JavaScript。适用于仪表盘、报告、富文本可视化等不适合结构化 Schema 的复杂页面。
 
-Free-form escape hatch. Renders agent-generated HTML/CSS in a sandboxed
-`<iframe>`. No JavaScript execution. Use for complex pages that don't fit
-a structured schema (dashboards, reports, rich data visualizations).
-
-**Not the default.** Prefer Native Presentation when the data has a clear schema.
+**不是默认选择。** 数据有清晰 Schema 时优先使用 Native 卡片。
 
 ---
 
-## Architecture
+## 架构
 
 ```
-User
- ↓
+用户
+  ↓
 Harness Agent
- ↓
-Skill
- ↓
-Business Result
- ↓
-Business Presentation Tool
- ↓
-defineVisualTool() factory
- ↓
-Host Presentation Registry
- ↓
-appendVisualBlock()
- ↓
-visual-view/block event
- ↓
-Conversation Node
- ↓
-Client Presentation Registry
- ↓
-Native React Renderer
- ↓
-Harness Chat
-
-  ── Independent path ──
-
-render_html_page → HTML Storage → sandboxed iframe
+  ↓
+Skill → 业务结果
+  ↓
+业务 Presentation Tool（render_xxx）
+  ↓
+defineVisualTool() 工厂
+  ↓
+Host Presentation Registry（服务端注册）
+  ↓
+appendVisualBlock()（事件发送）
+  ↓
+visual-view/block 事件
+  ↓
+Client Presentation Registry（客户端查表）
+  ↓
+原生 React 渲染器
+  ↓
+Harness 聊天窗口
 ```
 
-### Core Boundary
+### 核心边界
 
-**Presentation Core knows nothing about** Product, Order, Benefit, or any
-specific business domain. Core only handles:
+**Presentation Core 不包含任何业务逻辑。** Core 只负责：
 
-- Presentation type registration (host registry)
-- Renderer dispatch (client registry)
-- Event envelope (`visual-view/block`)
-- `appendVisualBlock()` helper
-- `defineVisualTool()` factory
+- 展示类型注册（host registry）
+- 渲染器分发（client registry）
+- 事件封装（`visual-view/block`）
+- `appendVisualBlock()` 辅助函数
+- `defineVisualTool()` 工厂
 
-**Business extensions** own their schema, validator, renderer, and tool
-— all in their own `src/<name>/` directory. Core files are never modified
-to add a new type.
+**业务扩展在各自的 `src/<name>/` 目录内独立闭环**：Schema、校验器、渲染器、工具定义全部自包含。新增类型不需要修改 Core 任何代码。
 
-See [PRESENTATION_CORE_BOUNDARY.md](PRESENTATION_CORE_BOUNDARY.md) for the full boundary specification.
+详见 [PRESENTATION_CORE_BOUNDARY.md](PRESENTATION_CORE_BOUNDARY.md)。
 
 ---
 
-## Quick Start
+## 快速开始
 
-### Prerequisites
+### 前置条件
 
-- DeepSeek Harness checkout at a known path
+- DeepSeek Harness 本地副本
 - Node.js ≥ 18
 - pnpm
 
-### First-time Setup
+### 初次设置
 
 ```sh
 export DSH_HARNESS_ROOT=/path/to/deepseek-harness
 bash setup.sh
 ```
 
-This generates `tsconfig.json`, `tests/harness-aliases.json`, and builds the
-client bundle (`lib/client.js`).
+这一步会生成 `tsconfig.json`、`tests/harness-aliases.json`，并构建客户端 bundle（`lib/client.js`）。
 
-### Start the Harness with the Plugin
+### 启动
 
 ```sh
 cd $DSH_HARNESS_ROOT
@@ -156,9 +126,9 @@ DSH_HOME=$PLUGIN_ROOT/.dsh-home \
   node --import tsx/esm $PLUGIN_ROOT/integration-driver.mts --port 3083 --benefit-e2e
 ```
 
-Open `http://127.0.0.1:3080` and start a session.
+打开 `http://127.0.0.1:3083`，新建会话，选择 deepseek-v4-pro 模型。
 
-### Run Tests
+### 运行测试
 
 ```sh
 cd $DSH_HARNESS_ROOT
@@ -166,104 +136,69 @@ cd $DSH_HARNESS_ROOT
   --config $PLUGIN_ROOT/vitest.config.ts
 ```
 
-**196 tests, 0 failures.**
+**219 个测试，0 失败。**
 
 ---
 
-## How to Add a Native Presentation
+## 如何新增一个 Native 卡片类型
 
-1. Define your typed data contract + validator (`src/<name>/types.ts`)
-2. Implement your Native React renderer (`src/<name>/client.ts`)
-3. Register the renderer (`src/<name>/extension.ts`)
-4. Create your business tool with the factory (`src/<name>/tool.ts`)
-5. Wire up the composition root (4 lines across `src/client.ts`, `src/index.ts`, `cordis.yml`, `package.json`)
+1. 定义数据契约 + 校验器（`src/<name>/types.ts`）
+2. 实现 React 渲染组件（`src/<name>/client.ts`）
+3. 注册渲染器（`src/<name>/extension.ts`）
+4. 用工厂创建业务工具（`src/<name>/tool.ts`）
+5. 接 4 行组合根（`src/client.ts`、`src/index.ts`、`cordis.yml`、`package.json`）
 
-**Zero Presentation Core changes required.**
+**不需要修改 Presentation Core 任何代码。**
 
-Full walkthrough with code examples: [PRESENTATION_EXTENSION_GUIDE.md](PRESENTATION_EXTENSION_GUIDE.md)
+完整步骤和代码示例：[PRESENTATION_EXTENSION_GUIDE.md](PRESENTATION_EXTENSION_GUIDE.md)
 
-The `test-notice` extension is the minimal conformance example — use it as a
-starting template for new types.
-
----
-
-## Documentation
-
-### Core Docs
-
-| Document | Content |
-|----------|---------|
-| [README.md](README.md) | This file — overview, architecture, quick start |
-| [PROJECT_STATUS.md](PROJECT_STATUS.md) | Current product status and direction |
-| [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) | Documented limitations and blockers |
-| [ARCHITECTURE_CHECKPOINT.md](ARCHITECTURE_CHECKPOINT.md) | Phase 7 analysis — goal achievement, architecture decisions |
-| [PRESENTATION_CORE_BOUNDARY.md](PRESENTATION_CORE_BOUNDARY.md) | What belongs to Core vs Extensions |
-| [PRESENTATION_EXTENSION_GUIDE.md](PRESENTATION_EXTENSION_GUIDE.md) | Step-by-step: add a new Native Presentation |
-| [PRESENTATION_TOOL_FACTORY.md](PRESENTATION_TOOL_FACTORY.md) | `defineVisualTool()` factory design and API |
-| [MINIMAL_PRESENTATION_SDK.md](MINIMAL_PRESENTATION_SDK.md) | Phase 5 SDK extraction rationale |
-| [MVP_RELEASE_CHECKLIST.md](MVP_RELEASE_CHECKLIST.md) | MVP closure checklist |
-
-### Historical Validation
-
-| Document | Content |
-|----------|---------|
-| [PRODUCT_RECOMMENDATION_E2E.md](PRODUCT_RECOMMENDATION_E2E.md) | Skill → Native Product Card E2E verification |
-| [ORDER_LOGISTICS_DEMO.md](ORDER_LOGISTICS_DEMO.md) | Order logistics demo and validation |
-| [BENEFIT_ELIGIBILITY_DEMO.md](BENEFIT_ELIGIBILITY_DEMO.md) | Benefit eligibility demo and validation |
-| [PHASE5_REPORT.md](PHASE5_REPORT.md) | Phase 5: Extension API extraction |
-| [PHASE6_REPORT.md](PHASE6_REPORT.md) | Phase 6: Tool Factory migration |
-| [HTML_VIEW_V01.md](HTML_VIEW_V01.md) | Original HTML View v0.1 architecture |
-
-### Archived
-
-| Directory | Status |
-|-----------|--------|
-| [evaluation/](evaluation/) | Archived — Phase 1.2/1.3 tool selection research |
-| [spike-reference/](spike-reference/) | Phase 0 spike, preserved as reference |
+`test-notice` 扩展是最小合规示例，可作为新类型的起点模板。
 
 ---
 
-## Security
+## 文档
 
-- **HTML View**: sandboxed `<iframe>` with strict CSP. No JavaScript, no
-  same-origin access, no form submission.
-- **Native Presentation**: React components use Harness CSS variables.
-  No remote resource loading. No arbitrary HTML injection.
-- **Local/single-user**: Current security model assumes local loopback usage.
-  Not hardened for multi-user deployment.
-
----
-
-## Future Directions
-
-Potential directions, **not an active roadmap**. All are evidence-driven only:
-
-- **Interaction** — real CTA callbacks (currently visual-only buttons)
-- **Streaming / Update** — incremental card rendering, card replacement
-- **Artifact integration** — if Harness adds Artifact support
-- **Standards compatibility** — A2UI, MCP (only if concrete use cases emerge)
-- **Harness compatibility** — Cold Persistence, multi-model support
-
-No version numbers or timelines are assigned. Development resumes only when
-real usage produces a concrete UX or compatibility need.
+| 文档 | 内容 |
+|------|------|
+| [README.md](README.md) | 本文件 — 概述、架构、快速开始 |
+| [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) | 已知限制与待解决问题 |
+| [PRESENTATION_CORE_BOUNDARY.md](PRESENTATION_CORE_BOUNDARY.md) | Core 与 Extension 的边界规范 |
+| [PRESENTATION_EXTENSION_GUIDE.md](PRESENTATION_EXTENSION_GUIDE.md) | 分步指南：新增一个 Native 卡片 |
+| [PRESENTATION_TOOL_FACTORY.md](PRESENTATION_TOOL_FACTORY.md) | `defineVisualTool()` 工厂设计与 API |
+| [BENEFITS_LIST_DEVLOG.md](BENEFITS_LIST_DEVLOG.md) | 真实 Skill 接入 Native 卡片全链路复盘 |
 
 ---
 
-## Harness Core Changes
+## 安全
 
-**NONE.** This plugin has never modified the DeepSeek Harness source tree.
-All functionality is delivered through the `--patch` overlay mechanism.
+- **HTML 视图**：沙盒化 `<iframe>`，严格 CSP。不执行 JavaScript，限制同源访问，禁止表单提交。
+- **Native 卡片**：React 组件使用 Harness CSS 变量。不加载远程资源，不注入任意 HTML。
+- **本地/单用户**：当前安全模型假设本地回环使用。未针对多用户部署加固。
 
 ---
 
-## Legacy Note
+## 未来方向
 
-This project was originally named `@deepseek-ai/dsh-html-view` and started as
-an HTML-only page renderer. It has since evolved into a general Visual
-Presentation Plugin with Native React card support, a Presentation Extension
-API, and a Tool Factory.
+以下仅为可能性，**不是活跃路线图**。所有方向均需实际使用数据驱动：
 
-**Package rename deferred.** The internal package name `@deepseek-ai/dsh-html-view`
-is retained for now — renaming caused harness plugin resolution issues during
-MVP Closure. The **project name** is "DeepSeek Harness Visual Presentation Plugin".
-The **legacy package name** is `@deepseek-ai/dsh-html-view`.
+- **交互** — 真实 CTA 回调（当前按钮仅视觉展示）
+- **流式/更新** — 增量卡片渲染、卡片替换
+- **Artifact 集成** — 如果 Harness 新增 Artifact 支持
+- **标准兼容** — A2UI、MCP（仅在具体用例出现时评估）
+- **Harness 兼容** — Cold Persistence、多模型支持
+
+无版本号，无时间表。仅在真实使用产生具体需求时恢复开发。
+
+---
+
+## Harness Core 变更
+
+**零。** 本插件从未修改 DeepSeek Harness 源码。所有功能通过 `--patch` 叠加机制交付。
+
+---
+
+## 关于命名
+
+本项目最初名为 `@deepseek-ai/dsh-html-view`，仅支持 HTML 页面渲染。现已演进为通用 Visual Presentation Plugin，支持 Native React 卡片、Extension API 和 Tool Factory。
+
+**包名暂未重命名。** 内部包名 `@deepseek-ai/dsh-html-view` 保留，因为重命名在 MVP 收尾阶段导致 Harness 插件解析异常。**项目名称**为 "DeepSeek Harness Visual Presentation Plugin"，**遗留包名**为 `@deepseek-ai/dsh-html-view`。
